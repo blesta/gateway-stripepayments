@@ -1583,8 +1583,9 @@ class StripePayments extends MerchantGateway implements MerchantAch, MerchantAch
             ];
         }
 
-        // A PaymentIntent already captured, such as by a capture whose response never reached us, is
-        // reported as it is rather than captured again
+        // A PaymentIntent already captured, such as by a capture whose response never reached us or by an
+        // earlier request that reached Stripe while this duplicate was still in flight, is reported as it
+        // is rather than captured again, since Stripe rejects a second capture of it
         if (($payment_intent->status ?? null) == 'succeeded') {
             $captured_payment_intent = $payment_intent;
         } else {
@@ -1597,21 +1598,31 @@ class StripePayments extends MerchantGateway implements MerchantAch, MerchantAch
 
             $captured_payment_intent = $this->handleApiRequest(
                 function ($payment_intent, $capture) {
-                    return $payment_intent->capture($capture);
+                    // A PaymentIntent is captured once, so every capture request for it shares one
+                    // idempotency key. A duplicate sent after the first capture finished gets that
+                    // capture's result replayed, and one sent while the first is still running gets
+                    // a 409 conflict, which is treated below as an outcome not yet known
+                    return $payment_intent->capture(
+                        $capture,
+                        ['idempotency_key' => 'capture_' . $payment_intent->id]
+                    );
                 },
                 [$payment_intent, $capture],
                 $this->base_url . 'payment_intent - capture'
             );
 
             // Only Stripe refusing the capture is an outcome. Any other failure, such as Stripe being
-            // unreachable, leaves it unknown whether the authorization was captured, so report no outcome
-            // and leave it awaiting capture rather than recording an error it can not be retried from
+            // unreachable or another request still capturing this PaymentIntent, leaves it unknown whether
+            // the authorization was captured, so report no outcome and leave it awaiting capture rather
+            // than recording an error it can not be retried from
             $error = ($captured_payment_intent->error ?? null);
             $refused = in_array(
                 (is_array($error) ? ($error['type'] ?? null) : null),
                 ['card_error', 'invalid_request_error']
             );
             if ($this->Input->errors() && !$refused) {
+                // An empty return in this context means that GatewayPayments should not log or process
+                // the operation further, but report any stored errors immediately.
                 return;
             }
         }
@@ -1816,7 +1827,8 @@ class StripePayments extends MerchantGateway implements MerchantAch, MerchantAch
             'number', // CC number
             'exp_month',
             'exp_year',
-            'cvc'
+            'cvc',
+            'client_secret' // PaymentIntent/SetupIntent client secret
         ];
 
         // Determine success or failure for the response
@@ -1825,10 +1837,11 @@ class StripePayments extends MerchantGateway implements MerchantAch, MerchantAch
             $success = true;
         }
 
-        // Log data sent to the gateway
+        // Log data sent to the gateway. Stripe objects passed as parameters carry their request
+        // options, including the secret API key, so reduce them to their plain data first
         $this->log(
             $url,
-            serialize($this->maskTokenStrings($params)),
+            serialize($this->maskDataRecursive($this->stripeObjectsToArrays($params), $mask_fields)),
             'input',
             (isset($params['error']) ? false : true)
         );
@@ -1859,6 +1872,28 @@ class StripePayments extends MerchantGateway implements MerchantAch, MerchantAch
 
         if (is_string($data)) {
             return preg_replace('/\b(sk|rk)_[A-Za-z0-9_]+/', '**masked**', $data);
+        }
+
+        return $data;
+    }
+
+    /**
+     * Recursively converts any Stripe objects into arrays of their data, dropping the request
+     * options (e.g. the API key) that serializing the objects directly would expose
+     *
+     * @param mixed $data The data to convert
+     * @return mixed The data with all Stripe objects converted to arrays
+     */
+    private function stripeObjectsToArrays($data)
+    {
+        if ($data instanceof \Stripe\StripeObject) {
+            return $data->toArray();
+        }
+
+        if (is_array($data)) {
+            foreach ($data as $key => $value) {
+                $data[$key] = $this->stripeObjectsToArrays($value);
+            }
         }
 
         return $data;
