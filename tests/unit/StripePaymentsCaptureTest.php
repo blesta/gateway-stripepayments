@@ -125,9 +125,10 @@ class StripePaymentsCaptureTest extends TestCase
     }
 
     /**
-     * Any other capture failure is still reported as an error, so the transaction records it
+     * Any other capture failure, such as Stripe failing internally, leaves it unknown whether the capture
+     * happened, so nothing is returned and the transaction is left awaiting capture to be retried
      */
-    public function testCaptureStoredCcReportsOtherCaptureFailuresAsAnError()
+    public function testCaptureStoredCcReturnsNothingWhenTheCaptureHasNoKnownOutcome()
     {
         $this->queuePaymentIntent('requires_capture');
         $this->http->respond('/v1/payment_intents/pi_123/capture', [
@@ -137,7 +138,7 @@ class StripePaymentsCaptureTest extends TestCase
         $gateway = $this->gateway();
         $response = $gateway->captureStoredCc(null, null, 'pi_123', null, 25.00);
 
-        $this->assertSame('error', $response['status']);
+        $this->assertNull($response);
         $this->assertSame(['common' => ['general' => 'general']], $gateway->errors());
     }
 
