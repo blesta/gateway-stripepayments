@@ -24,11 +24,19 @@
 
                 var confirmed = false;
 
+                // The form's submit buttons, including those outside the form element that belong to it
+                // through the form attribute or because the parser closed the form before them
+                function getSubmitButtons() {
+                    return Array.prototype.filter.call(form.elements, function (element) {
+                        return element.matches('input[type="submit"], button[type="submit"]');
+                    });
+                }
+
                 function enableFormSubmission() {
                     confirmed = false;
                     form.dataset.submitted = 'false';
                     form.dataset.submitting = 'false';
-                    form.querySelectorAll('input[type="submit"], button[type="submit"]').forEach(function (btn) {
+                    getSubmitButtons().forEach(function (btn) {
                         btn.disabled = false;
                         btn.classList.remove('disabled');
                     });
@@ -41,7 +49,7 @@
                 }
 
                 function disableFormSubmission() {
-                    form.querySelectorAll('input[type="submit"], button[type="submit"]').forEach(function (btn) {
+                    getSubmitButtons().forEach(function (btn) {
                         btn.disabled = true;
                         btn.classList.add('disabled');
                     });
@@ -68,11 +76,16 @@
                         return;
                     }
 
-                    // Skip attempting a payment if the submission is to edit in Blesta, not submit the payment
-                    var submitBtn = document.activeElement;
+                    // Skip attempting a payment if the submission is to edit in Blesta, not submit the payment.
+                    // Take the clicked button from the native submit event, which jQuery wraps. Fall back to
+                    // focus only where the browser does not report the submitter, since Safari and Firefox
+                    // on macOS do not focus a button when it is clicked
+                    var submitBtn = event.submitter
+                        || (event.originalEvent && event.originalEvent.submitter)
+                        || document.activeElement;
 
                     if (submitBtn
-                        && form.contains(submitBtn)
+                        && submitBtn.form === form
                         && submitBtn.matches('button[type="submit"], input[type="submit"]')
                         && submitBtn.getAttribute('name') === 'submit_edit'
                     ) {
