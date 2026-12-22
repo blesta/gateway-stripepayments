@@ -68,8 +68,13 @@
                         return;
                     }
 
-                    // Skip attempting a payment if the submission is to edit in Blesta, not submit the payment
-                    var submitBtn = document.activeElement;
+                    // Skip attempting a payment if the submission is to edit in Blesta, not submit the payment.
+                    // Take the clicked button from the native submit event, which jQuery wraps. Fall back to
+                    // focus only where the browser does not report the submitter, since Safari and Firefox
+                    // on macOS do not focus a button when it is clicked
+                    var submitBtn = event.submitter
+                        || (event.originalEvent && event.originalEvent.submitter)
+                        || document.activeElement;
 
                     if (submitBtn
                         && form.contains(submitBtn)
