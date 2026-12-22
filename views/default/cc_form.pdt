@@ -84,6 +84,28 @@
                     return !!(el && el.offsetParent !== null);
                 }
 
+                // The payment type radio buttons that belong to the form, which the order form's
+                // single and unified templates render instead of a payment type select
+                function paymentTypeRadios() {
+                    return Array.prototype.filter.call(form.elements, function (el) {
+                        return el.type === 'radio' && el.name === 'payment_type';
+                    });
+                }
+
+                // The payment type selected on the page, from either a select or radio buttons
+                function selectedPaymentType() {
+                    var select = form.querySelector('select[name="payment_type"]');
+                    if (select) {
+                        return select.value;
+                    }
+
+                    var checked = paymentTypeRadios().filter(function (el) {
+                        return el.checked;
+                    });
+
+                    return checked.length ? checked[0].value : '';
+                }
+
                 function enableFormSubmission() {
                     submitting = false;
                     form.dataset.submitted = 'false';
@@ -190,7 +212,7 @@
                     var paymentType = form.querySelector('select[name="payment_type"]');
 
                     // Disable the ACH form so its fields are not submitted
-                    if (paymentType && paymentType.value === 'cc') {
+                    if (selectedPaymentType() === 'cc') {
                         var achDetails = document.getElementById('payment_details_ach');
                         if (achDetails) {
                             achDetails.querySelectorAll('input, select, textarea').forEach(function (el) {
@@ -214,8 +236,14 @@
                     // Add/update only the payment account (i.e. no payment)
                     var name = isVisible(document.getElementById('first_name'));
 
-                    // Only process adding new payment accounts
-                    if (ccDetails || (name && !accountVisible && !detailsVisible)) {
+                    // Only process adding new payment accounts. Radio buttons name the payment type
+                    // outright, and none of them is checked while a saved account or another gateway
+                    // is chosen instead
+                    var addingCard = (!paymentType && paymentTypeRadios().length)
+                        ? selectedPaymentType() === 'cc'
+                        : (ccDetails || (name && !accountVisible && !detailsVisible));
+
+                    if (addingCard) {
                         submitting = true;
                         event.preventDefault();
                         event.stopImmediatePropagation();

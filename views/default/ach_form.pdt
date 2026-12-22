@@ -143,6 +143,28 @@
                     return !!(el && el.offsetParent !== null);
                 }
 
+                // The payment type radio buttons that belong to the form, which the order form's
+                // single and unified templates render instead of a payment type select
+                function paymentTypeRadios() {
+                    return Array.prototype.filter.call(form.elements, function (el) {
+                        return el.type === 'radio' && el.name === 'payment_type';
+                    });
+                }
+
+                // The payment type selected on the page, from either a select or radio buttons
+                function selectedPaymentType() {
+                    var select = form.querySelector('select[name="payment_type"]');
+                    if (select) {
+                        return select.value;
+                    }
+
+                    var checked = paymentTypeRadios().filter(function (el) {
+                        return el.checked;
+                    });
+
+                    return checked.length ? checked[0].value : '';
+                }
+
                 function contactFieldsComplete() {
                     for (var i = 0; i < required_contact_fields.length; i++) {
                         var el = document.getElementById(required_contact_fields[i]);
@@ -175,6 +197,12 @@
                 // page renders the card form alongside this one, so the submit button must only be
                 // held back while ACH is the payment method actually selected
                 function isAddingBankAccount() {
+                    // Radio buttons name the payment type outright, and none of them is checked
+                    // while a saved account or another gateway is chosen instead
+                    if (!form.querySelector('select[name="payment_type"]') && paymentTypeRadios().length) {
+                        return selectedPaymentType() === 'ach';
+                    }
+
                     var paymentType = form.querySelector('select[name="payment_type"]');
 
                     // Paying with an existing payment account
@@ -429,10 +457,8 @@
                         return;
                     }
 
-                    var paymentType = form.querySelector('select[name="payment_type"]');
-
                     // Disable the CC form so its fields are not submitted
-                    if (paymentType && paymentType.value === 'ach') {
+                    if (selectedPaymentType() === 'ach') {
                         var ccDetails = document.getElementById('payment_details_cc');
                         if (ccDetails) {
                             ccDetails.querySelectorAll('input').forEach(function (el) {
