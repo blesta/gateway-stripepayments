@@ -686,6 +686,7 @@ class StripePayments extends MerchantGateway implements MerchantAch, MerchantAch
         $this->view->set('meta', $this->meta);
         $this->view->set('publishable_key', $this->getPublishableKey());
         $this->view->set('app_info', $this->getAppInfo());
+        $this->view->set('form_helpers_js', $this->fetchFormHelpersJs());
 
         return $this->view->fetch();
     }
@@ -2096,6 +2097,7 @@ class StripePayments extends MerchantGateway implements MerchantAch, MerchantAch
         $this->view->set('account_info', $account_info);
         $this->view->set('types', $this->Accounts->getAchTypes());
         $this->view->set('company', $this->Companies->get(Configure::get('Blesta.company_id')));
+        $this->view->set('form_helpers_js', $this->fetchFormHelpersJs());
 
         return $this->view->fetch();
     }
@@ -2922,6 +2924,22 @@ class StripePayments extends MerchantGateway implements MerchantAch, MerchantAch
         } else {
             $GLOBALS[$key] = $value;
         }
+    }
+
+    /**
+     * Renders the JavaScript helpers shared by the card and ACH forms
+     *
+     * @return string The script defining the helpers
+     */
+    private function fetchFormHelpersJs()
+    {
+        $view = $this->makeView(
+            'form_helpers_js',
+            'default',
+            str_replace(ROOTWEBDIR, '', dirname(__FILE__) . DS)
+        );
+
+        return $view->fetch();
     }
 
     /**

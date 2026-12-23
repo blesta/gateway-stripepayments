@@ -1,0 +1,49 @@
+<script>
+    // Helpers shared by the card and ACH forms. Each form renders this, so it is only defined once
+    window.StripePaymentsForms = window.StripePaymentsForms || (function () {
+        function isVisible(el) {
+            return !!(el && el.offsetParent !== null);
+        }
+
+        // The payment type selected on the page
+        function selectedPaymentType(form) {
+            var control = form.querySelector('select[name="payment_type"], input[name="payment_type"]:checked');
+
+            return control ? control.value : '';
+        }
+
+        // Whether new payment details of the given type ('cc' or 'ach') are being added through the form
+        function isAddingDetails(form, type) {
+            // Radio buttons name the payment type outright, and none of them is checked while a
+            // saved account or another gateway is chosen instead
+            if (form.querySelector('input[type="radio"][name="payment_type"]')) {
+                return selectedPaymentType(form) === type;
+            }
+
+            var paymentType = form.querySelector('select[name="payment_type"]');
+
+            // Paying with an existing payment account
+            var payWithAccount = document.getElementById('pay_with_account');
+            var accountVisible = isVisible(document.getElementById('account'))
+                || (payWithAccount && payWithAccount.checked && document.querySelectorAll('select[name="payment_account"]').length);
+
+            // Paying with a new payment account
+            var payWithDetails = document.getElementById('pay_with_details');
+            var detailsEl = document.getElementById('details');
+            var detailsVisible = isVisible(detailsEl)
+                || (payWithDetails && payWithDetails.checked && document.querySelectorAll('select[name="payment_type"]').length);
+            var typeDetails = detailsVisible && ((detailsEl && detailsEl.value === type) || (paymentType && paymentType.value === type));
+
+            // Add/update only the payment account (i.e. no payment)
+            var name = isVisible(document.getElementById('first_name'));
+
+            return !!(typeDetails || (name && !accountVisible && !detailsVisible));
+        }
+
+        return {
+            isVisible: isVisible,
+            selectedPaymentType: selectedPaymentType,
+            isAddingDetails: isAddingDetails
+        };
+    })();
+</script>
