@@ -192,6 +192,34 @@ class StripePaymentsAuthorizationTest extends TestCase
     }
 
     /**
+     * Stripe captures the authorization whatever amount is asked for, so asking for more than was
+     * authorized, or in another currency, would record a payment larger than was charged. It must be
+     * refused without capturing, leaving the authorization awaiting capture
+     *
+     * @dataProvider uncapturableProvider
+     */
+    public function testCaptureStoredCcRefusesWhatWasNotAuthorized($amount, $currency)
+    {
+        $payment_intent = $this->paymentIntent(
+            ['status' => 'requires_capture', 'amount_capturable' => 2500, 'currency' => $currency]
+        );
+        $gateway = $this->gateway([$payment_intent, $this->charge()]);
+
+        $this->assertNull($gateway->captureStoredCc(null, null, 'pi_123', null, $amount));
+        $this->assertNull($payment_intent->captured_with);
+        $this->assertArrayHasKey('capturable', $gateway->errors()['amount'] ?? []);
+    }
+
+    public function uncapturableProvider()
+    {
+        return [
+            'more than authorized' => [100.00, 'usd'],
+            'more by a cent' => [25.01, 'usd'],
+            'another currency' => [25.00, 'eur']
+        ];
+    }
+
+    /**
      * A capture that failed without Stripe refusing it, such as when Stripe could not be reached, has no
      * known outcome, so none is reported and the authorization is left awaiting capture
      */

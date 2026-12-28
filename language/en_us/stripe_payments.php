@@ -10,6 +10,7 @@ $lang['StripePayments.!error.ach.invalid_account'] = 'The bank account could not
 $lang['StripePayments.!error.ach.unverified'] = 'The bank account could not be verified. Please confirm the deposit amounts and try again.';
 $lang['StripePayments.!error.invalid_request_error'] = 'The payment gateway returned an error when processing the request.';
 $lang['StripePayments.!error.india_mandate_max_amount.format'] = 'Please enter a valid amount for the maximum recurring charge.';
+$lang['StripePayments.!error.amount.capturable'] = 'The amount to capture does not match the amount authorized.';
 
 $lang['StripePayments.!error.oauth.extras_invalid'] = 'Request not recognized. Reload the page and try again.';
 $lang['StripePayments.!error.oauth.keys_stored'] = 'This gateway uses API keys, so nothing changed. Choose Switch to Stripe Connect or Use a Different Account.';

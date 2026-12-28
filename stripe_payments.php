@@ -1589,10 +1589,24 @@ class StripePayments extends MerchantGateway implements MerchantAch, MerchantAch
         if (($payment_intent->status ?? null) == 'succeeded') {
             $captured_payment_intent = $payment_intent;
         } else {
-            // Capture only the amount given when it is less than the amount authorized, releasing the rest
+            // Capture only the amount given when it is less than the amount authorized, releasing the rest.
+            // Never capture more than was authorized, or in another currency: Stripe would capture the
+            // authorization and report it approved, so the amount given would be recorded as paid even
+            // though only the amount authorized was charged
             $capture = [];
+            $capturable = ($payment_intent->amount_capturable ?? 0);
             $amount_to_capture = $this->formatAmount($amount, ($this->currency ?? null));
-            if ($amount_to_capture > 0 && $amount_to_capture < ($payment_intent->amount_capturable ?? 0)) {
+            if ($amount_to_capture > $capturable
+                || (isset($this->currency)
+                    && strtolower($payment_intent->currency ?? '') != strtolower($this->currency)
+                )
+            ) {
+                $this->Input->setErrors(
+                    ['amount' => ['capturable' => Language::_('StripePayments.!error.amount.capturable', true)]]
+                );
+
+                return;
+            } elseif ($amount_to_capture > 0 && $amount_to_capture < $capturable) {
                 $capture['amount_to_capture'] = $amount_to_capture;
             }
 

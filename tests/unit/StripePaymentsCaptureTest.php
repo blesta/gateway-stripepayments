@@ -44,6 +44,8 @@ class StripePaymentsCaptureTest extends TestCase
             'id' => 'pi_123',
             'object' => 'payment_intent',
             'status' => $status,
+            'amount_capturable' => ($status == 'requires_capture' ? 2500 : 0),
+            'currency' => 'usd',
             'client_secret' => 'pi_123_secret_456',
             'latest_charge' => 'ch_123',
             'metadata' => ['invoices' => '']
